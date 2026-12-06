@@ -186,6 +186,9 @@ sc_name: "${var.kubernetes.pvc.sc_name}"
 
 # OS and System Configuration
 os_admin_username: "${var.os_config.vm_user_name}"
+vm_user_displayname: "${var.os_config.vm_user_displayname}"
+vm_user_uid: ${var.os_config.vm_user_uid}
+vm_user_gid: ${var.os_config.vm_user_gid}
 os_nic1_name: "${var.os_config.os_nic1_name}"
 def_dns: "${var.os_config.def_dns}"
 env_dns1: "${var.os_config.env_dns1}"
@@ -324,6 +327,8 @@ EOT
     for i, node in local.master_nodes : templatefile("${path.module}/templates/userdata_m.yaml", {
       vm_user_name        = var.os_config.vm_user_name
       vm_user_displayname = var.os_config.vm_user_displayname
+      vm_user_uid         = var.os_config.vm_user_uid
+      vm_user_gid         = var.os_config.vm_user_gid
       vm_user_password    = var.os_config.vm_user_password
       vm_user_ssh_key     = try(var.os_config.vm_user_ssh_key, "")
       hosts_content       = local.hosts_content
@@ -341,6 +346,8 @@ EOT
     for i, node in local.worker_nodes : templatefile("${path.module}/templates/userdata_w.yaml", {
       vm_user_name        = var.os_config.vm_user_name
       vm_user_displayname = var.os_config.vm_user_displayname
+      vm_user_uid         = var.os_config.vm_user_uid
+      vm_user_gid         = var.os_config.vm_user_gid
       vm_user_password    = var.os_config.vm_user_password
       vm_user_ssh_key     = try(var.os_config.vm_user_ssh_key, "")
       hosts_content       = local.hosts_content
@@ -360,6 +367,8 @@ EOT
   cloudinit_dvm_rendered = templatefile("${path.module}/templates/userdata_dvm.yaml", {
     vm_user_name         = var.os_config.vm_user_name
     vm_user_displayname  = var.os_config.vm_user_displayname
+    vm_user_uid          = var.os_config.vm_user_uid
+    vm_user_gid          = var.os_config.vm_user_gid
     vm_user_password     = var.os_config.vm_user_password
     vm_user_ssh_key      = try(var.os_config.vm_user_ssh_key, "")
     hosts_content        = local.hosts_content

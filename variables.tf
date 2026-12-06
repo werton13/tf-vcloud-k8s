@@ -88,6 +88,8 @@ variable "os_config" {
     vm_user_password    = string
     ansible_ssh_pass    = string
     vm_user_displayname = string
+    vm_user_uid         = optional(number, 1002)
+    vm_user_gid         = optional(number, 1003)
     vm_user_ssh_key     = optional(string, "")
     vm_ip_cidr          = string
     def_dns             = string
@@ -198,9 +200,9 @@ variable "node_controller" {
     release_name                         = optional(string, "vcd-nodescale")
     chart_repo                           = optional(string, "https://k8s-nodescale.github.io/vcd-k8s-node-controller")
     chart_name                           = optional(string, "vcd-nodescale")
-    chart_version                        = optional(string, "1.3.47")
+    chart_version                        = optional(string, "1.4.7")
     image_repository                     = optional(string, "docker.io/werton13/vcd-k8s-node-controller")
-    image_tag                            = optional(string, "1.3.47")
+    image_tag                            = optional(string, "1.4.7")
     image_pull_policy                    = optional(string, "IfNotPresent")
     create_namespace                     = optional(bool, true)
     create_vcd_secret                    = optional(bool, true)

@@ -3,6 +3,12 @@ ssh_pwauth: true
 users:
   - name: ${vm_user_name}
     gecos: ${vm_user_displayname}
+    # Pinned, because useradd's allocation depends on creation order. The same
+    # values are declared in the worker profile, so a controller-built worker
+    # carries the identical account.
+    uid: ${vm_user_uid}
+    # cloud-init cannot set a gid; bootcmd creates the group below.
+    primary_group: ${vm_user_name}
     passwd: ${vm_user_password}
     groups: sudo
     lock_passwd: false
@@ -170,6 +176,11 @@ ${hosts_content}
 
       [Install]
       WantedBy=multi-user.target
+
+bootcmd:
+  # The account's group must exist before the users module runs, and cloud-init
+  # offers no gid field: create it with the declared id.
+  - groupadd -g ${vm_user_gid} ${vm_user_name} 2>/dev/null || true
 
 runcmd:
   - allowed_old=$(grep -i AllowUsers /etc/ssh/sshd_config) && sed -i '$d' /etc/ssh/sshd_config && echo "$allowed_old %{ for ip in ssh_ips ~}${ip} %{ endfor ~}" >> /etc/ssh/sshd_config
