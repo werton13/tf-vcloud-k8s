@@ -205,6 +205,23 @@ bootcmd:
   - groupadd -g ${vm_user_gid} ${vm_user_name} 2>/dev/null || true
 
 runcmd:
+  # The vCD customization engine names this guest after the template, and
+  # cloud-init leaves that name on the 127.0.1.1 line ("Ubuntu-24.04-ENG-Server",
+  # with its dot read as a domain). The controller's guests rewrite that line to
+  # the node's name and collapse the node's own address to one entry; do the same
+  # here so both paths resolve the node under one name.
+  - |
+    awk -v ip="${node_ip}" -v n="${node_name}" '
+      $1 == ip { if (!ipdone) { print ip " " n } ; ipdone=1; next }
+      /^127\.0\.1\.1[ \t]/ { if (!lhdone) { print "127.0.1.1 " n } ; lhdone=1; next }
+      { print }
+      END {
+        if (!ipdone) print ip " " n
+        if (!lhdone) print "127.0.1.1 " n
+      }
+    ' /etc/hosts > /etc/hosts.vcd
+    cat /etc/hosts.vcd > /etc/hosts
+    rm -f /etc/hosts.vcd
   # The image may carry no AllowUsers line at all: extending it has to work
   # whether it exists or not, the way the controller's guests do it.
   - |

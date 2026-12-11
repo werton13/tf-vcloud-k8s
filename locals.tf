@@ -376,6 +376,7 @@ EOT
       dns_servers         = local.dns_servers_list
       os_nic1_name        = var.os_config.os_nic1_name
       node_ip             = node.ip
+      node_name           = lower(node.name)
       cidr_prefix         = local.cidr_prefix
       gateway_ip          = local.gateway_ip
       dns_servers_json    = local.dns_servers_json
