@@ -104,6 +104,7 @@ os_config = {
   env_dns3            = "1.0.0.1"
   ubuntu_animal_code  = "noble"                # Ubuntu 24.04 LTS Noble Numbat
   allowed_ssh_ips     = ["*@192.168.100.0/24"] # default ["*@192.168.100.0/24"]; add the subnets allowed for SSH
+  apt_mirror          = ""                     # default ""; the only active apt source every guest and the pool get; empty keeps the image's
   os_nic1_name        = "ens192"
 }
 
@@ -151,12 +152,16 @@ kubernetes = {
   # }
 }
 
+# Kubernetes release matrix. The module ships a default matrix (see
+# variables.tf); define here only the release you use and only the values you
+# override. Everything below is one full entry, as an example.
 versions = {
   v1_35 = {
-    short      = "1.35.9"
-    full       = "1.35.9-1.1"
-    containerd = "2.2.1-0ubuntu1~24.04.3" # full apt version (noble-updates)
-    cri-tools  = "1.35.0-1.1"             # full apt version (pkgs.k8s.io)
+    short         = "1.35.9"
+    full          = "1.35.9-1.1"
+    containerd    = "2.2.1-0ubuntu1~24.04.3"       # full apt version (noble-updates)
+    sandbox_image = "registry.k8s.io/pause:3.10.1" # the pause image containerd runs
+    cri_tools     = "1.35.0-1.1"                   # full apt version (pkgs.k8s.io)
     cni = {
       calico_version = "v3.31.5"
       tigera_version = "v1.40.8"
@@ -169,29 +174,6 @@ versions = {
     etcd = {
       ETCD_RELEASES_URL = ""
       etcd_ver          = "v3.5.15"
-    }
-    helm = {
-      helm_repo_path = ""
-      helm_version   = "v3.16.3"
-    }
-  }
-  v1_28 = {
-    short      = "1.28.15"
-    full       = "1.28.15-1.1"
-    containerd = "1.7.13"
-    cri-tools  = "1.28.0"
-    cni = {
-      calico_version = "v3.27.3"
-      tigera_version = "v1.32.5"
-    }
-    csi = {
-      driver_version = "v1.5.0"
-      cpi_tag        = "v1.28.1"
-      cpi_url        = ""
-    }
-    etcd = {
-      ETCD_RELEASES_URL = ""
-      etcd_ver          = "v3.5.12"
     }
     helm = {
       helm_repo_path = ""
@@ -281,13 +263,12 @@ node_controller = {
   # Guest policy for the workers the controller creates (chart bootstrap.defaults);
   # a pool may override any of it in its own spec.bootstrap.
   bootstrap = {
-    ntp_servers              = ["ntp1.example.com", "ntp2.example.com"]         # default []; chrony sources
-    apt_mirror               = ""                                               # default ""; empty keeps the image's
-    sysctls                  = { "net.netfilter.nf_conntrack_max" = "2621440" } # default {}; sysctl.d entries
-    kernel_modules           = ["nf_conntrack"]                                 # default []; loaded before the sysctls
-    containerd_sandbox_image = ""                                               # default ""; empty keeps the image's
-    ca_bundle_file           = ""                                               # default ""; PEM file trusted in the guests
-    ssh_allowed_sources      = []                                               # default []; extra sshd AllowUsers sources
+    ntp_servers         = ["ntp1.example.com", "ntp2.example.com"]         # default []; chrony sources
+    apt_mirror          = ""                                               # default ""; empty takes os_config.apt_mirror
+    sysctls             = { "net.netfilter.nf_conntrack_max" = "2621440" } # default {}; sysctl.d entries
+    kernel_modules      = ["nf_conntrack"]                                 # default []; loaded before the sysctls
+    ca_bundle_file      = ""                                               # default ""; PEM file trusted in the guests
+    ssh_allowed_sources = []                                               # default []; extra sshd AllowUsers sources
   }
 
   # The management page: a second container in the same release, served through

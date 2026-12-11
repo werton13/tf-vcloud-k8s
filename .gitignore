@@ -20,3 +20,6 @@ override.tf.json
 !example.tfvars
 *.auto.tfvars
 project_state.md
+
+# Internal development notes, not part of the module
+project_issues.md

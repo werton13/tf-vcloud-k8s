@@ -100,6 +100,7 @@ variable "os_config" {
     ntp_srv2            = optional(string, "")
     ubuntu_animal_code  = optional(string, "noble") # noble for Ubuntu 24.04, jammy for 22.04
     docker_mirror       = optional(string, "")
+    apt_mirror          = optional(string, "")
     os_nic1_name        = string
     allowed_ssh_ips = optional(list(string), [
       "*@192.168.100.0/24", # the cluster nodes' subnet (os_config.vm_ip_cidr)
@@ -119,6 +120,13 @@ variable "os_config" {
     The same list is put in the K8sWorkerPool
     (spec.bootstrap.sshAllowedSources), so a worker the controller creates
     admits the same sources as the nodes Terraform built.
+
+    apt_mirror is the Ubuntu mirror every guest's cloud-init writes as its only
+    active deb822 source (/etc/apt/sources.list.d/nodescale.sources; the image's
+    own *.sources files are renamed *.disabled-by-nodescale, as the controller's
+    guests do). node_controller.bootstrap.apt_mirror defaults to this value, so
+    a worker the controller creates uses the same mirror. Empty keeps the image's
+    own sources.
   EOT
 }
 
@@ -219,13 +227,12 @@ variable "node_controller" {
     # vSphere pair. Empty fields keep the chart's own defaults; the pool in the
     # CR can override any of them per pool.
     bootstrap = optional(object({
-      ntp_servers              = optional(list(string), [])
-      apt_mirror               = optional(string, "")
-      sysctls                  = optional(map(string), {})
-      kernel_modules           = optional(list(string), [])
-      containerd_sandbox_image = optional(string, "")
-      ca_bundle_file           = optional(string, "")
-      ssh_allowed_sources      = optional(list(string), [])
+      ntp_servers         = optional(list(string), [])
+      apt_mirror          = optional(string, "") # empty: os_config.apt_mirror
+      sysctls             = optional(map(string), {})
+      kernel_modules      = optional(list(string), [])
+      ca_bundle_file      = optional(string, "")
+      ssh_allowed_sources = optional(list(string), [])
     }), {})
 
     ui = optional(object({
@@ -321,8 +328,109 @@ variable "kubernetes" {
 }
 
 variable "versions" {
-  type        = any
-  description = "Version matrix for Kubernetes releases and addon components"
+  description = <<-EOT
+    Kubernetes release matrix, keyed by the name used in
+    kubernetes.cluster.version (for example "v1_35").
+
+    Required fields of one release:
+      short, full          Kubernetes version with and without the package
+                           revision ("1.35.9" / "1.35.9-1.1")
+      containerd           containerd package version ("2.2.1-0ubuntu1~24.04.3")
+      sandbox_image        the pause image containerd hands to the runtime
+                           ("registry.k8s.io/pause:3.10.1"). One value: the
+                           Terraform guests, the containerd templates Ansible
+                           writes and the K8sWorkerProfile all read it, so a
+                           worker built by either path runs the same sandbox.
+      cri_tools            cri-tools package version
+      cni.calico_version, cni.tigera_version
+      csi.driver_version, csi.cpi_tag
+      etcd.etcd_ver
+      helm.helm_version
+
+    Optional fields and their defaults:
+      csi.cpi_url          default ""
+      etcd.ETCD_RELEASES_URL
+                           default ""
+      helm.helm_repo_path  default ""
+
+    The default below is the matrix this module ships with. A tfvars only needs
+    the release it uses and only the values it overrides; example.tfvars shows
+    one entry.
+  EOT
+  type = map(object({
+    short         = string
+    full          = string
+    containerd    = string
+    sandbox_image = string
+    cri_tools     = string
+    cni = object({
+      calico_version = string
+      tigera_version = string
+    })
+    csi = object({
+      driver_version = string
+      cpi_tag        = string
+      cpi_url        = optional(string, "")
+    })
+    etcd = object({
+      etcd_ver          = string
+      ETCD_RELEASES_URL = optional(string, "")
+    })
+    helm = object({
+      helm_version   = string
+      helm_repo_path = optional(string, "")
+    })
+  }))
+  default = {
+    v1_35 = {
+      short         = "1.35.9"
+      full          = "1.35.9-1.1"
+      containerd    = "2.2.1-0ubuntu1~24.04.3"
+      sandbox_image = "registry.k8s.io/pause:3.10.1"
+      cri_tools     = "1.35.0-1.1"
+      cni = {
+        calico_version = "v3.31.5"
+        tigera_version = "v1.40.8"
+      }
+      csi = {
+        driver_version = "v1.5.0"
+        cpi_tag        = "v1.35.0"
+        cpi_url        = ""
+      }
+      etcd = {
+        ETCD_RELEASES_URL = ""
+        etcd_ver          = "v3.5.15"
+      }
+      helm = {
+        helm_repo_path = ""
+        helm_version   = "v3.16.3"
+      }
+    }
+    v1_28 = {
+      short         = "1.28.15"
+      full          = "1.28.15-1.1"
+      containerd    = "1.7.13"
+      sandbox_image = "k8s.gcr.io/pause:3.5"
+      cri_tools     = "1.28.0"
+      cni = {
+        calico_version = "v3.27.3"
+        tigera_version = "v1.32.5"
+      }
+      csi = {
+        driver_version = "v1.5.0"
+        cpi_tag        = "v1.28.1"
+        cpi_url        = ""
+      }
+      etcd = {
+        ETCD_RELEASES_URL = ""
+        etcd_ver          = "v3.5.12"
+      }
+      helm = {
+        helm_repo_path = ""
+        helm_version   = "v3.16.3"
+      }
+    }
+  }
 }
 
 variable "obs_config" {

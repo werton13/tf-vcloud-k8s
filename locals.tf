@@ -105,6 +105,21 @@ locals {
     [for node in local.worker_nodes : "      ${node.ip}  ${node.name}"]
   ))
 
+  # A worker's /etc/hosts. It carries the cluster's nodes under the name the
+  # kubelet registers (lower case) and nothing else - the same set the
+  # controller writes for the workers it creates. The DVM and the vCloud API
+  # entry stay in hosts_content, which the DVM and the control plane use.
+  worker_hosts_content = join("\n", concat(
+    [
+      "      # Master nodes"
+    ],
+    [for node in local.master_nodes : "      ${node.ip}  ${lower(node.name)}"],
+    [
+      "      # Worker nodes"
+    ],
+    [for node in local.worker_nodes : "      ${node.ip}  ${lower(node.name)}"]
+  ))
+
   # Inventory file content for DVM (credentials use Ansible Vault placeholders)
   inventory_content = join("\n", [
     for line in split("\n", <<-EOT
@@ -155,7 +170,10 @@ k8s_version_short: "${local.target_version.short}"
 k8s_ver: "${local.target_version.full}"
 k8s_full: "${local.target_version.full}"
 k8s_containerd: "${local.target_version.containerd}"
-k8s_cri_tools: "${local.target_version["cri-tools"]}"
+# The pause image comes from the release matrix: the same value the containerd
+# template and the K8sWorkerProfile render, so both paths run one sandbox.
+k8s_containerd_sandbox_image: "${local.target_version.sandbox_image}"
+k8s_cri_tools: "${local.target_version.cri_tools}"
 helm_version: "${local.target_version.helm.helm_version}"
 etcd_ver: "${local.target_version.etcd.etcd_ver}"
 env_type: "${var.vcloud.env_type}"
@@ -260,10 +278,12 @@ node_controller_dns_policy: "${var.node_controller.dns_policy}"
 # Management page (chart ui.*). The ingress is the cluster's, so the page is
 # reachable on whatever name or IP the ingress controller answers on.
 node_controller_bootstrap_ntp_servers: ${jsonencode(var.node_controller.bootstrap.ntp_servers)}
-node_controller_bootstrap_apt_mirror: "${var.node_controller.bootstrap.apt_mirror}"
+node_controller_bootstrap_apt_mirror: "${var.node_controller.bootstrap.apt_mirror != "" ? var.node_controller.bootstrap.apt_mirror : var.os_config.apt_mirror}"
 node_controller_bootstrap_sysctls: ${jsonencode(var.node_controller.bootstrap.sysctls)}
 node_controller_bootstrap_kernel_modules: ${jsonencode(var.node_controller.bootstrap.kernel_modules)}
-node_controller_bootstrap_containerd_sandbox_image: "${var.node_controller.bootstrap.containerd_sandbox_image}"
+# One release matrix: the pool's profile gets the same pause image as the
+# Terraform-built nodes and their Ansible containerd template.
+node_controller_bootstrap_containerd_sandbox_image: "${local.target_version.sandbox_image}"
 node_controller_bootstrap_ca_bundle_file: "${var.node_controller.bootstrap.ca_bundle_file}"
 node_controller_bootstrap_ssh_allowed_sources: ${jsonencode(var.node_controller.bootstrap.ssh_allowed_sources)}
 
@@ -339,6 +359,8 @@ EOT
       gateway_ip          = local.gateway_ip
       dns_servers_json    = local.dns_servers_json
       ssh_ips             = var.os_config.allowed_ssh_ips
+      apt_mirror          = var.os_config.apt_mirror
+      ubuntu_animal_code  = var.os_config.ubuntu_animal_code
     })
   ]
 
@@ -350,7 +372,7 @@ EOT
       vm_user_gid         = var.os_config.vm_user_gid
       vm_user_password    = var.os_config.vm_user_password
       vm_user_ssh_key     = try(var.os_config.vm_user_ssh_key, "")
-      hosts_content       = local.hosts_content
+      hosts_content       = local.worker_hosts_content
       dns_servers         = local.dns_servers_list
       os_nic1_name        = var.os_config.os_nic1_name
       node_ip             = node.ip
@@ -358,6 +380,8 @@ EOT
       gateway_ip          = local.gateway_ip
       dns_servers_json    = local.dns_servers_json
       ssh_ips             = var.os_config.allowed_ssh_ips
+      apt_mirror          = var.os_config.apt_mirror
+      ubuntu_animal_code  = var.os_config.ubuntu_animal_code
     })
   ]
 
@@ -379,6 +403,8 @@ EOT
     gateway_ip           = local.gateway_ip
     dns_servers_json     = local.dns_servers_json
     ssh_ips              = var.os_config.allowed_ssh_ips
+    apt_mirror           = var.os_config.apt_mirror
+    ubuntu_animal_code   = var.os_config.ubuntu_animal_code
     cluster_node_ips     = local.cluster_node_ips
     inventory_content    = local.inventory_content
     cluster_vars_content = local.cluster_vars_content

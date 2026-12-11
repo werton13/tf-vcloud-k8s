@@ -39,7 +39,7 @@
 - **Kubernetes 1.35 Стек:**
   - Официальный публичный репозиторий: `pkgs.k8s.io`.
   - Спецификация Kubeadm: `kubeadm.k8s.io/v1beta4`.
-  - Container Runtime: `containerd` с `SystemdCgroup = true` и `registry.k8s.io/pause:3.10`.
+  - Container Runtime: `containerd` с `SystemdCgroup = true`; pause-образ берётся из матрицы `versions.<release>.sandbox_image` и один и тот же уходит в containerd и в `K8sWorkerProfile`.
   - Режим KubeProxy: `ipvs`.
   - Надежный нативный join через `kubeadm token create --print-join-command` и `--certificate-key`.
 - **Addons & Observability:**
