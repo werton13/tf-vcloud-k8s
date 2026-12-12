@@ -217,7 +217,18 @@ runcmd:
         echo "AllowUsers $src" >> /etc/ssh/sshd_config
       fi
     done
-  - apt-get purge --auto-remove -y unattended-upgrades ubuntu-advantage-tools ubuntu-pro-client 2>/dev/null || true
+  # unattended-upgrades starts at boot and holds the dpkg lock while this stage
+  # runs; the old single apt-get line then failed silently, leaving the package
+  # enabled and both image kernels installed on every node built this way. Stop
+  # the service first, the way the controller's guests do, and wait for the lock
+  # instead of dropping the error.
+  - |
+    systemctl disable --now unattended-upgrades >/dev/null 2>&1 || true
+    if ! DEBIAN_FRONTEND=noninteractive apt-get purge --auto-remove -y \
+        -o DPkg::Lock::Timeout=300 \
+        unattended-upgrades ubuntu-advantage-tools ubuntu-pro-client; then
+      echo "WARNING: purge of unattended-upgrades/ubuntu-pro failed" >&2
+    fi
   - rm -f /etc/apt/apt.conf.d/20apt-esm-hook.conf 2>/dev/null || true
   - sed -i 's/^Prompt.*/Prompt=never/' /etc/update-manager/release-upgrades 2>/dev/null || true
   - truncate -s 0 /var/lib/ubuntu-release-upgrader/release-upgrade-available 2>/dev/null || true
